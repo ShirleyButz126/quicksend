@@ -19,6 +19,7 @@ export interface IpResponse {
   build?: string;
   access_enabled?: boolean;
   access_key?: string;
+  share_url?: string;
 }
 
 export interface TextItem {
