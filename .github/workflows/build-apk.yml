@@ -24,9 +24,20 @@ jobs:
 
       - name: Build frontend
         run: |
+          set -o pipefail
           cd quicksend/static
           npm ci --prefer-offline 2>&1 | tail -5 || npm install 2>&1 | tail -5
-          npm run build 2>&1 | tail -10
+          npm run build
+
+      - name: Verify frontend bundle
+        run: |
+          # 防止 CI 前端构建静默失败、把仓库里的旧 dist 打进 APK
+          test -f quicksend/static/dist/index.html
+          JS=$(grep -o 'assets/index-[^"]*\.js' quicksend/static/dist/index.html | head -1)
+          test -n "$JS"
+          test -f "quicksend/static/dist/$JS"
+          grep -q "__QS_KEY__" "quicksend/static/dist/$JS"
+          echo "frontend bundle ok: $JS"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
