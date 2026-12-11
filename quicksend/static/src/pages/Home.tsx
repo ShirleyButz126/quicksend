@@ -735,6 +735,7 @@ const UserProfileCard = ({
   version,
   build,
   accessKey,
+  shareUrl,
   onRefreshIp
 }: {
   ipAddress: string | null,
@@ -747,6 +748,7 @@ const UserProfileCard = ({
   version?: string,
   build?: string,
   accessKey?: string,
+  shareUrl?: string,
   onRefreshIp?: () => void
 }) => {
   const [copied, setCopied] = useState(false);
@@ -861,9 +863,11 @@ const UserProfileCard = ({
   const displayAddress = hotspotStatus === 'running' && hotspotUrl ? hotspotUrl : ipAddress;
 
   // 二维码带上访问码，扫码即可直接进入，无需再手输
+  // 服务端会把访问码注入首页（window.__QS_KEY__），接口没返回 access_key 时作为兜底
+  const effectiveAccessKey = accessKey || (window as any).__QS_KEY__ || '';
   const withAccessKey = (u: string) => {
-    if (!u || !accessKey) return u;
-    return `${u}${u.includes('?') ? '&' : '?'}k=${accessKey}`;
+    if (!u || !effectiveAccessKey) return u;
+    return `${u}${u.includes('?') ? '&' : '?'}k=${effectiveAccessKey}`;
   };
 
   const handleCopy = () => {
@@ -880,7 +884,7 @@ const UserProfileCard = ({
       <QrCodeModal
         isOpen={showQrCode}
         onClose={() => setShowQrCode(false)}
-        url={withAccessKey(displayAddress)}
+        url={shareUrl || withAccessKey(displayAddress)}
       />
       <HotspotQrModal
         isOpen={showHotspotQr}
@@ -993,10 +997,10 @@ const UserProfileCard = ({
               ? '已切换为热点地址：其他设备连上本机热点后，用此地址访问。'
               : '在同一 Wi-Fi 下的设备浏览器中输入此地址即可互传文件。'}
           </p>
-          {accessKey && (
+          {effectiveAccessKey && (
             <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
               <span>访问码</span>
-              <span className="font-mono font-semibold tracking-[0.18em] text-slate-800">{accessKey}</span>
+              <span className="font-mono font-semibold tracking-[0.18em] text-slate-800">{effectiveAccessKey}</span>
               <span className="text-slate-400">其它设备访问需输入，扫码可自动带上</span>
             </div>
           )}
@@ -2900,7 +2904,9 @@ const Home = () => {
             && prev.upload_dir === data.upload_dir
             && prev.mode === data.mode
             && prev.use_source_date === data.use_source_date
-            && prev.allow_remote_group_create === data.allow_remote_group_create) {
+            && prev.allow_remote_group_create === data.allow_remote_group_create
+            && prev.access_key === data.access_key
+            && prev.share_url === data.share_url) {
             return prev;
           }
           return data;
@@ -3474,6 +3480,7 @@ const Home = () => {
               version={config?.version}
               build={config?.build}
               accessKey={config?.access_key}
+              shareUrl={config?.share_url}
               onRefreshIp={refreshIpConfig}
             />
 
