@@ -248,6 +248,7 @@ class ShareUploadClient {
         int code = conn.getResponseCode();
         String text = readAll(code >= 400 ? conn.getErrorStream() : conn.getInputStream());
         if (code == 401) throw new IOException("对方开启了访问码：请先在页面输入访问码，或扫描带访问码的二维码");
+        if (code == 404) throw new IOException("对方 QuickSend 版本较旧（不支持分享导入），请打开 QuickSend 页面手动选择文件上传");
         if (code != expect) throw new IOException(path + " HTTP " + code + " " + trim(text));
         if (text.isEmpty()) return new JSONObject();
         try {
