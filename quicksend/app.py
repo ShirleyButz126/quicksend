@@ -895,13 +895,27 @@ def api_version():
     return jsonify({'version': VERSION})
 
 
+def _inject_access_key(html):
+    """把访问码直接注入首页，前端即使没从 /api/ip 拿到 access_key 也能拼出带码的二维码。"""
+    if not ACCESS_ENABLED:
+        return html
+    tag = '<script>window.__QS_KEY__=' + json.dumps(ACCESS_KEY) + ';</script>'
+    if '</head>' in html:
+        return html.replace('</head>', tag + '</head>', 1)
+    return tag + html
+
+
 @app.route('/')
 def index():
     # Check for dist/index.html (Vite build output)
     p_dist = os.path.join(STATIC_FOLDER, 'dist', 'index.html')
-    print("index方法中p_dist：",p_dist)
     if os.path.exists(p_dist):
-        resp = send_from_directory(os.path.join(STATIC_FOLDER, 'dist'), 'index.html')
+        try:
+            with open(p_dist, 'r', encoding='utf-8') as f:
+                html = f.read()
+            resp = Response(_inject_access_key(html), mimetype='text/html; charset=utf-8')
+        except Exception:
+            resp = send_from_directory(os.path.join(STATIC_FOLDER, 'dist'), 'index.html')
         try:
             resp.cache_control.no_cache = True
             resp.cache_control.no_store = True
@@ -984,6 +998,13 @@ def favicon():
         return send_from_directory(root_dir, alt_name)
     return ('', 204)
 
+def _build_share_url(ip, port):
+    """服务端直接拼好的「扫码即进」地址，前端优先用它生成二维码，避免任何前端状态缺失。"""
+    if not ACCESS_ENABLED or not ip:
+        return ''
+    return f"http://{ip}:{port}/?k={ACCESS_KEY}"
+
+
 @app.route('/api/ip')
 def api_ip():
     try:
@@ -1054,6 +1075,7 @@ def api_ip():
             'build': request.headers.get('X-QuickSend-Build', ''),
             'access_enabled': ACCESS_ENABLED,
             'access_key': ACCESS_KEY if (_is_local_request() or _access_key_valid()) else '',
+            'share_url': _build_share_url(ip, port) if (_is_local_request() or _access_key_valid()) else '',
         })
     except Exception:
         return jsonify({
@@ -1069,6 +1091,7 @@ def api_ip():
             'build': request.headers.get('X-QuickSend-Build', ''),
             'access_enabled': ACCESS_ENABLED,
             'access_key': ACCESS_KEY if (_is_local_request() or _access_key_valid()) else '',
+            'share_url': '',
         })
 
 @app.route('/api/config', methods=['POST'])
